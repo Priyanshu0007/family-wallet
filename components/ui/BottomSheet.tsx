@@ -1,62 +1,68 @@
 "use client";
-import { motion, AnimatePresence } from 'framer-motion';
-import { X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
+import { useModal } from '../../lib/useModal';
+import Icon from './Icon';
 
-interface BottomSheetProps {
-  isOpen: boolean;
+interface SheetProps {
   onClose: () => void;
   title: string;
+  subtitle?: string;
   children: React.ReactNode;
-  headerActions?: React.ReactNode;
 }
 
-export default function BottomSheet({ isOpen, onClose, title, children, headerActions }: BottomSheetProps) {
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [isOpen]);
+const WIDE = '(min-width: 768px)';
+const subscribe = (onChange: () => void) => {
+  const query = matchMedia(WIDE);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
 
+/** Slides up from the bottom on a phone and in from the right on a laptop. */
+export default function BottomSheet({ isOpen, ...props }: SheetProps & { isOpen: boolean }) {
+  return createPortal(<AnimatePresence>{isOpen && <Panel {...props} />}</AnimatePresence>, document.body);
+}
+
+function Panel({ onClose, title, subtitle, children }: SheetProps) {
+  const wide = useSyncExternalStore(subscribe, () => matchMedia(WIDE).matches);
+  const isPresent = useIsPresent();
+  const panel = useRef<HTMLElement>(null);
+  const titleId = useId();
+  useModal(panel, isPresent, onClose);
+
+  const away = wide ? { x: '100%', y: 0 } : { y: '100%', x: 0 };
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40"
-          />
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="fixed bottom-0 left-0 right-0 max-w-2xl mx-auto bg-surface rounded-t-[20px] shadow-2xl z-50 flex flex-col max-h-[90vh]"
-          >
-            <div className="flex items-center justify-between p-4 border-b border-border shrink-0">
-              <h2 className="font-sora font-semibold text-lg">{title}</h2>
-              <div className="flex items-center gap-2">
-                {headerActions}
-                <button 
-                  onClick={onClose}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-surface-elevated hover:bg-border transition-colors text-text-secondary hover:text-text-primary"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </div>
-            <div className="p-4 overflow-y-auto no-scrollbar pb-safe-offset-4">
-              {children}
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+    <>
+      <motion.div
+        className="veil"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.25 }}
+      />
+      <motion.section
+        ref={panel}
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        initial={away}
+        animate={{ x: 0, y: 0 }}
+        exit={{ ...away, transition: { duration: 0.26, ease: [0.32, 0.72, 0, 1] } }}
+        transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
+      >
+        <div className="sheet-h">
+          <div>
+            <h2 id={titleId}>{title}</h2>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
+          <button className="ib" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
+        </div>
+        {children}
+      </motion.section>
+    </>
   );
 }

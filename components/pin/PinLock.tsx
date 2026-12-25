@@ -1,121 +1,69 @@
 "use client";
-import { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import PinDots from './PinDots';
-import PinNumpad from './PinNumpad';
+import { useEffect, useState } from 'react';
 import { usePinStore } from '../../store/pinStore';
-import TijoriLogo from '../ui/TijoriLogo';
+import { usePrefsStore } from '../../store/prefsStore';
+import Confirm from '../ui/Confirm';
+import PinGate from './PinGate';
 
 export default function PinLock() {
+  const { verifyPin, lockoutUntil, resetApp } = usePinStore();
+  const familyName = usePrefsStore(s => s.familyName);
   const [pin, setPin] = useState('');
-  const [error, setError] = useState(false);
-  const { verifyPin, attempts, lockoutUntil, resetApp } = usePinStore();
-
-  const [mounted, setMounted] = useState(false);
-  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [message, setMessage] = useState('');
+  const [forgot, setForgot] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      setMounted(true);
-      setCurrentTime(Date.now());
-    }, 0);
+    if (!lockoutUntil) return;
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [lockoutUntil]);
 
-    const interval = setInterval(() => {
-      setCurrentTime(Date.now());
-    }, 1000);
+  const secondsLeft = lockoutUntil ? Math.ceil((lockoutUntil - now) / 1000) : 0;
 
-    return () => {
-      clearTimeout(t);
-      clearInterval(interval);
-    };
-  }, []);
-
-  const isLockedOut = mounted && lockoutUntil !== null && lockoutUntil > currentTime;
-
-  const timer = useMemo(() => {
-    if (!lockoutUntil || !currentTime) return '';
-    const remaining = lockoutUntil - currentTime;
-    if (remaining <= 0) return '';
-    const m = Math.floor(remaining / 60000);
-    const s = Math.floor((remaining % 60000) / 1000);
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  }, [lockoutUntil, currentTime]);
-
-  const handleKeyPress = async (key: string) => {
-    if (pin.length < 6) {
-      const newPin = pin + key;
-      setPin(newPin);
-      setError(false);
-      
-      if (newPin.length === 6) {
-        const success = await verifyPin(newPin);
-        if (!success) {
-          setError(true);
-          setTimeout(() => setPin(''), 500); // clear after animation
-        }
-      }
-    }
+  const handleChange = async (next: string) => {
+    setPin(next);
+    setMessage('');
+    if (next.length < 6) return;
+    if (await verifyPin(next)) return;
+    // The store has just counted this try
+    const { attempts } = usePinStore.getState();
+    const left = Math.max(1, 3 - attempts);
+    setNow(Date.now());
+    setMessage(`That PIN is wrong. ${left === 1 ? 'One more try' : `${left} more tries`} before a 5 minute wait.`);
+    setPin('');
   };
 
-  const handleBackspace = () => setPin(prev => prev.slice(0, -1));
-  const handleClear = () => setPin('');
+  const erase = async () => {
+    await resetApp();
+    window.location.reload();
+  };
 
   return (
-    <motion.div 
-      className="fixed inset-0 z-50 bg-background flex flex-col items-center justify-center p-6"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-    >
-      <div className="flex flex-col items-center mb-12">
-        <div className="mb-4">
-          <TijoriLogo size={64} />
-        </div>
-        <h1 className="text-2xl font-bold font-sora">Tijori</h1>
-      </div>
-
-      <div className="h-20 flex items-center justify-center mb-8 w-full">
-        {isLockedOut ? (
-          <div className="text-danger text-center">
-            <p className="text-lg font-medium mb-1">Too many attempts</p>
-            <p className="font-mono text-xl">Try again in {timer}</p>
-          </div>
-        ) : (
-          <motion.div
-            animate={error ? { x: [-10, 10, -10, 10, 0] } : {}}
-            transition={{ duration: 0.4 }}
-          >
-            <PinDots pinLength={pin.length} />
-          </motion.div>
-        )}
-      </div>
-
-      {!isLockedOut && (
-        <PinNumpad 
-          onKeyPress={handleKeyPress}
-          onBackspace={handleBackspace}
-          onClear={handleClear}
-          disabled={pin.length === 6}
-        />
-      )}
-
-      {attempts > 0 && !isLockedOut && (
-        <p className="mt-8 text-warning text-sm font-medium">
-          {3 - attempts} attempt{3 - attempts !== 1 ? 's' : ''} remaining
+    <PinGate
+      title={familyName || 'Tijori'}
+      hint={secondsLeft > 0 ? 'Too many wrong tries' : 'Enter your PIN'}
+      pin={pin}
+      onChange={handleChange}
+      message={message}
+      disabled={pin.length === 6}
+      instead={secondsLeft > 0 ? (
+        <p className="msg num" role="timer">
+          Try again in {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
         </p>
+      ) : undefined}
+    >
+      {forgot ? (
+        <Confirm
+          message="Nobody can recover your PIN, not even us. You can erase everything on this phone and start again, then restore a backup if you have one."
+          action="Erase everything"
+          cancel="Go back"
+          onConfirm={erase}
+          onCancel={() => setForgot(false)}
+        />
+      ) : (
+        <button type="button" className="quiet" onClick={() => setForgot(true)}>Forgot your PIN?</button>
       )}
-
-      <button 
-        onClick={async () => {
-          if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
-            await resetApp();
-            window.location.reload();
-          }
-        }}
-        className="mt-12 text-sm text-text-muted hover:text-text-primary transition-colors pb-safe"
-      >
-        Forgot PIN? Clear all data
-      </button>
-    </motion.div>
+    </PinGate>
   );
 }

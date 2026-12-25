@@ -10,9 +10,9 @@
 
 ---
 
-[![Home Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-home-screen.png)](https://mytijori.vercel.app/)
+[![Home Page](public/screenshots/desktop.jpg)](https://mytijori.vercel.app/)
 
-*Home page — featuring a premium glassmorphic credit card grid, filter chips, and alert panels*
+*Home: one door for each person, with their cards behind it*
 
 ---
 
@@ -44,30 +44,11 @@
 
 ## 📸 Screenshots
 
-### 🏠 Home / Landing Page
-[![Landing Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-home-screen.png)](https://mytijori.vercel.app/)
+### 💻 Laptop
+![Home on a laptop](public/screenshots/desktop.jpg)
 
-*Dashboard displaying the visual card stack, alerts panel for high utilization, and filter tags.*
-
-### 📱 Mobile Home & Pinned Favorites
-[![Mobile Home Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-mobile-home-screen.png)](https://mytijori.vercel.app/)
-
-*Mobile Home view — optimized for touch gestures with responsive sidebar, quick action floating button, and pinned favorites shelf.*
-
-### 🤖 AI Card Advisor & Chat View
-[![AI Advisor Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-ai-screen.png)](https://mytijori.vercel.app/)
-
-*AI Card Advisor page — chat interface powered by Gemini 2.5 Flash and Google Search to find real-time rewards structures and bank devaluations.*
-
-### 📊 Card Stats & Credit Analytics
-[![Stats Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-stats-screen.png)](https://mytijori.vercel.app/)
-
-*Stats Screen — analytics graphs showing total limit utilization, upcoming bill due trackers, and points value indicators.*
-
-### ⚙️ App Security & Settings
-[![Settings Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@c115d5f46c2c28cef3cea7fcc8bc3583c26e85ba/tijori/tijori-setting-screen.png)](https://mytijori.vercel.app/)
-
-*Settings Page — secure database maintenance controls including master PIN modification, automated lockout timeout configuration, and password-protected encrypted data export/import utilities.*
+### 📱 Phone
+<img src="public/screenshots/mobile.jpg" alt="Home on a phone" width="320">
 
 ---
 
@@ -86,9 +67,8 @@
 | Technology | Version | Role |
 |------------|---------|------|
 | [Tailwind CSS](https://tailwindcss.com) | `4.0.0` | Utility-first styling framework |
-| [Framer Motion](https://www.framer.com/motion/) | `12.38.0` | Premium smooth micro-animations |
-| Lucide React | `1.16.0` | Modern vector icons |
-| Google Fonts | — | `Sora` (headings and UI text), `Space Mono` (monospaced metrics) |
+| [Framer Motion](https://www.framer.com/motion/) | `12.38.0` | Sheets, notices and the lock screen doors |
+| Google Fonts | — | `Anek Latin` for all text |
 
 ### Database & State Management
 
@@ -144,7 +124,7 @@
 ### Key Architectural Decisions
 
 - **Offline-First Storage**: User wallets are kept exclusively on their device inside IndexedDB via Dexie. No remote cloud database is used.
-- **Zero-Knowledge Security**: AES-GCM encryption key is derived directly from the user's master PIN using PBKDF2 on their browser. Plaintext card credentials never leave the browser.
+- **Zero-Knowledge Security**: AES-GCM encryption key is derived directly from the user's master PIN using PBKDF2 on their browser. Card numbers and CVVs are never sent with an advisor question. The one exception is scanning a card, which sends the photo to Google Gemini to be read.
 - **Streamed AI Advisor Responses**: Next.js route handler hosts the Gemini integration securely. It streams recommendations to the client browser in real time while leveraging Google Search to check live devaluations and terms.
 - **PWA Capabilities**: App includes a custom service worker registrar and manifest file, providing immediate installability and offline caching capability.
 
@@ -186,58 +166,30 @@ family-wallet/
 │   │   │   └── route.ts          # Server-side Gemini AI Chat Streaming endpoint
 │   │   └── scan/
 │   │       └── route.ts          # Optional scanner integration route
-│   ├── globals.css               # Global Tailwind directives, @theme definitions, and markdown rules
+│   ├── globals.css               # Colours, shared component styles and Tailwind setup
 │   ├── icon.svg                  # Application favicon
-│   ├── layout.tsx                # Root layout importing Sora & Space Mono fonts
+│   ├── layout.tsx                # Root layout: font, theme and app metadata
 │   ├── manifest.ts               # Progressive Web App (PWA) configuration
-│   └── page.tsx                  # Main router mounting Setup, PinLock, or Dashboard
+│   └── page.tsx                  # App shell: first launch, lock screen or the tabs
 │
 ├── components/
-│   ├── cards/
-│   │   ├── CardDetail.tsx        # Detail view drawer showing CVV/numbers with copy tools
-│   │   ├── CardForm.tsx          # Full screen card insertion/updating UI
-│   │   ├── CardItem.tsx          # Card summaries list item
-│   │   ├── CardList.tsx          # Scrollable layout container of wallet cards
-│   │   ├── CardVisual.tsx        # Realistic mockup credit card representation with live colors
-│   │   └── FavoritesShelf.tsx    # Horizontal carousel of pinned/starred favorites
-│   │
-│   ├── layout/
-│   │   ├── BottomNav.tsx         # Mobile tab bar navigation buttons
-│   │   ├── Sidebar.tsx           # Large screen menu sidebar navigation
-│   │   └── TopBar.tsx            # Header showing active user profile and search tools
-│   │
-│   ├── onboarding/
-│   │   └── Walkthrough.tsx       # Interactive step-by-step introduction modal
-│   │
-│   ├── pin/
-│   │   ├── ChangePinModal.tsx    # Modal to change the master locking PIN
-│   │   ├── PinDots.tsx           # Graphic circles displaying PIN input progress
-│   │   ├── PinLock.tsx           # Full-screen lock overlay for vault validation
-│   │   ├── PinNumpad.tsx         # Responsive security keypad for PIN entries
-│   │   └── PinSetup.tsx          # Interactive setup screen for first-time launch
-│   │
-│   ├── pwa/
-│   │   └── ServiceWorkerRegistrar.tsx # Handles background service worker hooks
-│   │
-│   ├── screens/
-│   │   ├── AiScreen.tsx          # Conversational chatbot to request credit card advice
-│   │   ├── HomeScreen.tsx        # Dashboard showing cards list, search, and warnings
-│   │   ├── SettingsScreen.tsx    # Security settings, database reset, and data import/export
-│   │   └── StatsScreen.tsx       # Graph visualizations of card usage, limits, and points value
-│   │
-│   └── ui/
-│       ├── BottomSheet.tsx       # Reusable responsive drawers
-│       ├── ConfirmModal.tsx      # Modal to handle critical deletions/resets
-│       ├── FilterChips.tsx       # Multi-member/network card filter controls
-│       ├── SortModal.tsx         # Ordering selector for bank name, date, limit
-│       ├── TijoriLogo.tsx        # Elegant custom vault branding component
-│       └── Toast.tsx             # Notification bubble alerts provider
+│   ├── bills/                    # Bill rows and marking a bill as paid
+│   ├── cards/                    # Card face, details sheet, add/edit form, read-aloud view
+│   ├── layout/                   # Header, and the tabs (bottom on a phone, side on a laptop)
+│   ├── onboarding/Welcome.tsx    # First launch: choose who is in the family
+│   ├── pin/                      # Lock screen, PIN setup and PIN change
+│   ├── pwa/                      # Service worker registration
+│   ├── screens/                  # Home, Person, Cards, Ask (Which card), Money, Family
+│   ├── settings/                 # Backup, restore and family member sheets
+│   └── ui/                       # Logo, figure, icons, sheet, chips, notices
 │
 ├── lib/
-│   ├── cardUtils.ts              # Bill due calculations, card network regexes, and security masking
-│   ├── config.ts                 # Server configuration reader
-│   ├── constants.ts              # Bank lists, network categories, and default benefits
-│   └── seedData.ts               # Sample seeds to instantiate demo data
+│   ├── backup.ts                 # Reading and saving backup files
+│   ├── bills.ts                  # When bills are due and whether they are paid
+│   ├── cardUtils.ts              # Networks, number formatting, expiry, clipboard
+│   ├── constants.ts              # Banks and card styles
+│   ├── occasions.ts              # Picks a card from its saved benefits
+│   └── people.ts                 # Joins family members to their cards
 │
 ├── store/
 │   ├── cardStore.ts              # CRUD handlers managing card states and db updates
@@ -245,7 +197,8 @@ family-wallet/
 │   ├── db.ts                     # Dexie instance mapping local Tables & upgrade schemas
 │   ├── familyStore.ts            # Member states linking user relations to cards
 │   ├── pinStore.ts               # Setup, verify, lock timer, and cryptokey storage
-│   └── uiStore.ts                # App drawer visibility and alert providers
+│   ├── prefsStore.ts             # Theme, text size and family name
+│   └── uiStore.ts                # Current tab, open sheet and notices
 │
 ├── next.config.ts                # Next.js configurations
 ├── tailwind.config.js            # Tailwind structure rules
@@ -259,11 +212,13 @@ family-wallet/
 
 | Route / Screen | Mode | Description |
 |-------|------|-------------|
-| `/` | Client-Side Page | Root entry point containing PWA handlers and onboarding walkthrough checks |
-| `HomeScreen` | Dash Screen | Pinned cards shelf, quick filters, bank categorization, search, and warning notifications |
-| `AiScreen` | Advise Screen | Interactive streaming chat interface to compare benefits, search devaluations, and request payment advice |
-| `StatsScreen` | Analytics Screen | Visual gauge meters tracking credit card limit utilizations and points-worth charts |
-| `SettingsScreen`| Configuration | PIN modifiers, automatic security lock timeout intervals, and encrypted export/import file helpers |
+| `/` | Client-Side Page | Root entry point for first launch, the lock screen and the app |
+| `HomeScreen` | Tab | A door for each person, the next bill, and pinned cards |
+| `PersonScreen` | Behind a door | One person's cards and bills |
+| `CardsScreen` | Tab | Every card, with search, sort and filters |
+| `AskScreen` | Tab ("Which card") | The best card for a purchase from saved benefits, plus the AI advisor |
+| `MoneyScreen` | Tab | Bills to pay by person, limits used, points and cards running out |
+| `FamilyScreen` | Header button | Family members, appearance, PIN, backup and erase |
 | `/api/chat` | Server API Route | Streaming REST endpoint using Google GenAI to handle AI messages server-side |
 
 ---
@@ -285,11 +240,12 @@ The IndexedDB database is handled locally via [db.ts](file:///Users/priyanshugup
 | `cvv` | `String (Encrypted)` | 3-digit CVV number |
 | `holder` | `String (Encrypted)` | Full name printed on card |
 | `network` | `String` | Issuer network brand (`Visa`, `Mastercard`, `Amex`, `RuPay`, indexed) |
-| `color` | `String` | Hex/CSS styling code for credit card face |
+| `color` | `String` | Bank name or saved card style |
 | `limit` | `Number (Optional)` | Card total credit limit |
 | `usedCredit` | `Number (Optional)` | Card currently utilized balance |
 | `dueDateDay` | `Number (Optional)` | Numeric day of month for bill payment (1 - 31) |
-| `isPinned` | `Boolean (Optional)` | Flag indicating card is pinned to the top favorite shelf |
+| `isPinned` | `Boolean (Optional)` | Flag indicating card is pinned to home |
+| `paidBill` | `String (Optional)` | Due date (YYYY-MM-DD) of the last bill marked as paid |
 | `rewardPoints` | `Number (Optional)` | Points balance accumulated on card |
 | `pointValue` | `Number (Optional)` | Calculated cash value per point |
 | `notes` | `String (Encrypted)` | User security details or benefits |
@@ -311,11 +267,11 @@ The IndexedDB database is handled locally via [db.ts](file:///Users/priyanshugup
 ## 🚀 Key Features
 
 - **Master PIN Security System**: 3-strike lockout blocks (5 minutes) and configurable auto-lock timeout intervals.
-- **Glassmorphic Interactive UI**: Realistic CSS-constructed card mockups featuring magnetic stripe overlays, chip icons, and active utilization gauges.
-- **Smart Pinned Favorites Shelf**: Pinned card carousel displayed at the top of the dashboard for single-tap credentials access.
+- **A Door for Each Person**: Everyone has their own colour and door, with their cards behind it.
+- **Which Card**: Suggests the best card for groceries, petrol, travel and more from the benefits saved on each card. Works offline.
+- **Read Out**: Shows a card number in large digits, four at a time, for reading over the phone.
 - **AI Card Advisor**: Leverages **Gemini 2.5 Flash** with Google Search Grounding to evaluate real-time bank deals, benefit changes, and lounge regulations.
-- **Credit alerts**: Intelligent warning notices highlight high utilization ratios (>75%) and upcoming bill deadlines.
-- **Multi-Member Wallet Sharing**: Easily label cards under different family members' names with quick tab filtering.
+- **Credit alerts**: Shows the next bill, cards over 75% of their limit, and cards that have expired or soon will. Bills can be marked as paid.
 - **30-Second Clipboard Autoclear**: When copying card details or CVVs, clipboard content automatically wipes after 30 seconds for protection.
 - **Encrypted Data Portability**: Full data migration using secure, password-protected JSON backup files.
 
@@ -365,12 +321,11 @@ Open [http://localhost:3000](http://localhost:3000) on your PWA-supported mobile
 
 ## 🎨 Design System
 
-- **Glassmorphism Theme**: Uses deep backgrounds (`#0a0a0d`), dark surfaces (`#111115`), neon primary highlights (`#6c63ff`), and thin translucent boundaries (`#2a2a35`).
-- **Typography Guidelines**:
-  - Headings & Labels: Google Fonts `Sora` for readable, clean layout structures.
-  - Numbers & Limits: Google Fonts `Space Mono` to alignment-align numeric card values.
-- **Interactive Gestures**: Cards and list overlays utilize Framer Motion spring physics with hover scale ratios.
-- **Responsive Layouts**: Fixed sidebar configuration for screens larger than `768px` which shifts into bottom navigation panels for mobile viewport devices.
+- **Colour**: White with plum (`#421238`) and gold (`#f3b73b`). Each family member has a colour of their own. Light, dark, or the same as the phone.
+- **Logo**: A family of keyholes. The same figure stands for each person throughout the app.
+- **Typography**: `Anek Latin` throughout, with an option for bigger text.
+- **Layout**: Tabs along the bottom on a phone, and down the side from `768px`.
+- **Motion**: Doors open into a person's page. Animations follow the device's reduced motion setting.
 
 ---
 
