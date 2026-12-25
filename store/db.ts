@@ -22,6 +22,7 @@ export interface Card {
   usedCredit?: number;
   dueDateDay?: number;
   isPinned?: boolean;
+  paidBill?: string; // due date (YYYY-MM-DD) of the last bill marked as paid
 }
 
 export interface FamilyMember {

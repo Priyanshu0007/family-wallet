@@ -1,25 +1,30 @@
 import { create } from 'zustand';
 import { db, getDecryptedCards, Card, encryptCardFields, repairDoubleEncryptedCards } from './db';
-import { SEED_CARDS } from '../lib/seedData';
 import { nanoid } from 'nanoid';
+
+export type CardFilter = 'all' | 'Credit' | 'Debit' | 'expiring' | 'expired';
+export type CardSort = 'person' | 'bank' | 'expiry' | 'expiry-last' | 'newest' | 'oldest';
 
 interface CardState {
   cards: Card[];
   isLoading: boolean;
   loadError: string | null;
   searchQuery: string;
-  filter: string;
-  sortBy: string;
+  holderFilter: string; // a person's key, or 'all'
+  filter: CardFilter;
+  sortBy: CardSort;
   
   loadCards: () => Promise<void>;
   addCard: (card: Omit<Card, 'id' | 'addedAt'>) => Promise<void>;
   updateCard: (card: Card) => Promise<void>;
-  deleteCard: (id: string) => Promise<void>;
+  /** Resolves to a function that puts the card back. */
+  deleteCard: (id: string) => Promise<() => Promise<void>>;
   togglePinCard: (id: string) => Promise<void>;
+  setPaidBill: (id: string, bill: string | undefined) => Promise<void>;
   setSearchQuery: (query: string) => void;
-  setFilter: (filter: string) => void;
-  setSortBy: (sort: string) => void;
-  seedIfEmpty: () => Promise<void>;
+  setHolderFilter: (holder: string) => void;
+  setFilter: (filter: CardFilter) => void;
+  setSortBy: (sort: CardSort) => void;
 }
 
 // Track whether we've already attempted repair this session
@@ -30,8 +35,9 @@ export const useCardStore = create<CardState>((set, get) => ({
   isLoading: true,
   loadError: null,
   searchQuery: '',
-  filter: 'All',
-  sortBy: 'Recently added',
+  holderFilter: 'all',
+  filter: 'all',
+  sortBy: 'person',
 
   loadCards: async () => {
     set({ isLoading: true, loadError: null });
@@ -88,8 +94,12 @@ export const useCardStore = create<CardState>((set, get) => ({
   },
 
   deleteCard: async (id: string) => {
+    const card = get().cards.find(c => c.id === id);
     await db.cards.delete(id);
     await get().loadCards();
+    return async () => {
+      if (card) await get().updateCard(card);
+    };
   },
 
   togglePinCard: async (id: string) => {
@@ -99,16 +109,13 @@ export const useCardStore = create<CardState>((set, get) => ({
     await get().updateCard(updated);
   },
 
-  setSearchQuery: (query) => set({ searchQuery: query }),
-  setFilter: (filter) => set({ filter }),
-  setSortBy: (sortBy) => set({ sortBy }),
+  setPaidBill: async (id, bill) => {
+    const card = get().cards.find(c => c.id === id);
+    if (card) await get().updateCard({ ...card, paidBill: bill });
+  },
 
-  seedIfEmpty: async () => {
-    const count = await db.cards.count();
-    if (count === 0) {
-      for (const card of SEED_CARDS) {
-        await get().addCard(card as Omit<Card, 'id' | 'addedAt'>);
-      }
-    }
-  }
+  setSearchQuery: (query) => set({ searchQuery: query }),
+  setHolderFilter: (holderFilter) => set({ holderFilter }),
+  setFilter: (filter) => set({ filter }),
+  setSortBy: (sortBy) => set({ sortBy })
 }));

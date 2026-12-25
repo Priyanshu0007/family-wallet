@@ -10,16 +10,12 @@ export function formatCardNumber(number: string): string {
   return number.replace(/\s/g, '').replace(/(\d{4})/g, '$1 ').trim();
 }
 
-export function maskCardNumber(number: string): string {
-  const clean = number.replace(/\s/g, '');
-  if (clean.length < 8) return number;
-  return `${clean.slice(0, 4)} •••• •••• ${clean.slice(-4)}`;
-}
+export const lastFour = (number: string) => number.replace(/\s/g, '').slice(-4);
 
-export function parseExpiry(expiry: string): Date {
-  const [month, year] = expiry.split('/');
-  // Assume year is 20xx
-  return new Date(2000 + parseInt(year, 10), parseInt(month, 10) - 1, 1);
+/** The last day a card works. Invalid dates sort last. */
+export function expiryDate(expiry: string): Date {
+  const [month, year] = (expiry || '').split('/').map(n => parseInt(n, 10));
+  return month && !Number.isNaN(year) ? new Date(2000 + year, month, 0) : new Date(9999, 0);
 }
 
 export function getExpiryStatus(expiry: string): 'ok' | 'expiring' | 'expired' {
@@ -63,49 +59,6 @@ export async function copyToClipboard(text: string): Promise<void> {
       console.warn('[Clipboard] Failed to read clipboard for verification:', err);
     }
   }, 30000);
-}
-
-export interface BillStatus {
-  dueSoon: boolean;
-  dueToday: boolean;
-  daysRemaining: number;
-  dueDay: number;
-}
-
-export function getBillDueStatus(dueDay?: number): BillStatus | null {
-  if (!dueDay || dueDay < 1 || dueDay > 31) return null;
-  
-  const today = new Date();
-  const currentDay = today.getDate();
-  const currentMonth = today.getMonth();
-  const currentYear = today.getFullYear();
-  
-  // Clamping dueDay to last day of target month (e.g. 31st in a 30-day month, or 31st in February)
-  const getClampedDue = (year: number, monthIdx: number, targetDay: number): Date => {
-    const lastDay = new Date(year, monthIdx + 1, 0).getDate();
-    return new Date(year, monthIdx, Math.min(targetDay, lastDay));
-  };
-  
-  let due = getClampedDue(currentYear, currentMonth, dueDay);
-  
-  // If the due date has already passed in the current month, look at next month
-  if (currentDay > due.getDate()) {
-    due = getClampedDue(currentYear, currentMonth + 1, dueDay);
-  }
-  
-  // Clear times to make date-only comparison
-  const d1 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const d2 = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-  
-  const diffTime = d2.getTime() - d1.getTime();
-  const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-  
-  return {
-    dueSoon: diffDays <= 5 && diffDays >= 0,
-    dueToday: diffDays === 0,
-    daysRemaining: diffDays,
-    dueDay
-  };
 }
 
 export function getCardUtilization(usedCredit?: number, limit?: number): number {

@@ -1,149 +1,134 @@
 "use client";
-import TopBar from '../layout/TopBar';
-import FilterChips from '../ui/FilterChips';
-import CardList from '../cards/CardList';
-import FavoritesShelf from '../cards/FavoritesShelf';
-import { useUiStore } from '../../store/uiStore';
-import { Plus, Calendar, AlertTriangle, ShieldAlert } from 'lucide-react';
+import type { CSSProperties } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { useCardStore } from '../../store/cardStore';
-import { getBillDueStatus } from '../../lib/cardUtils';
+import { useFamilyStore } from '../../store/familyStore';
+import { usePrefsStore } from '../../store/prefsStore';
+import { useUiStore } from '../../store/uiStore';
+import { dayName, daysUntil, onDay, unpaidBills } from '../../lib/bills';
+import { getExpiryStatus } from '../../lib/cardUtils';
+import { capitalise, plural, rupees } from '../../lib/format';
+import { cardsOf, type Person } from '../../lib/people';
+import { usePeople } from '../../lib/usePeople';
+import { doorShape } from '../../lib/door';
+import BillRow from '../bills/BillRow';
+import CardButton from '../cards/CardButton';
+import CardVisual from '../cards/CardVisual';
+import Header from '../layout/Header';
+import Figure from '../ui/Figure';
+import Icon from '../ui/Icon';
+import LoadError from '../ui/LoadError';
 
-export default function HomeScreen() {
-  const openSheet = useUiStore(s => s.openSheet);
-  const { cards } = useCardStore();
+/** A bill this close is worth showing on the door. */
+const SOON_DAYS = 6;
+const DOOR_OPENS_MS = 260;
 
-  const expiringCount = cards.filter(c => {
-    try {
-      const [m, y] = c.expiry.split('/');
-      const date = new Date(2000 + parseInt(y), parseInt(m), 0);
-      const now = new Date();
-      if (date < now) return false;
-      now.setMonth(now.getMonth() + 3);
-      return date <= now;
-    } catch { return false; }
-  }).length;
+function Door({ person }: { person: Person }) {
+  const cards = useCardStore(s => s.cards);
+  const { openDoor, setOpenDoor, openPerson } = useUiStore();
+  const reducedMotion = useReducedMotion();
+  const own = cardsOf(person, cards);
+  const bill = unpaidBills(own).find(b => daysUntil(b.due) <= SOON_DAYS);
+  const expired = own.some(c => getExpiryStatus(c.expiry) === 'expired');
 
-  const expiredCount = cards.filter(c => {
-    try {
-      const [m, y] = c.expiry.split('/');
-      const date = new Date(2000 + parseInt(y), parseInt(m), 0);
-      return date < new Date();
-    } catch { return false; }
-  }).length;
-
-  const alerts = cards.reduce((acc, card) => {
-    if (card.type === 'Credit' && card.limit) {
-      const util = Math.round(((card.usedCredit || 0) / card.limit) * 100);
-      if (util >= 75) {
-        acc.push({
-          id: `${card.id}-util`,
-          type: 'high-utilization',
-          severity: 'warning',
-          message: `${card.bank} ${card.variant} has high utilization (${util}%)`,
-          card
-        });
-      }
-      
-      const bill = getBillDueStatus(card.dueDateDay);
-      if (bill) {
-        if (bill.dueToday) {
-          acc.push({
-            id: `${card.id}-due-today`,
-            type: 'bill-due-today',
-            severity: 'danger',
-            message: `Bill is due TODAY for ${card.bank} ${card.variant}`,
-            card
-          });
-        } else if (bill.dueSoon) {
-          acc.push({
-            id: `${card.id}-due-soon`,
-            type: 'bill-due-soon',
-            severity: 'info',
-            message: `Bill is due in ${bill.daysRemaining} days (${card.dueDateDay}th) for ${card.bank} ${card.variant}`,
-            card
-          });
-        }
-      }
-    }
-    return acc;
-  }, [] as any[]);
+  // The door opens, then the person's page grows out of the doorway
+  const open = (door: HTMLElement) => {
+    if (reducedMotion) return openPerson(person.key);
+    setOpenDoor(person.key);
+    setTimeout(() => {
+      // They may have tapped a tab while it was opening
+      if (useUiStore.getState().openDoor === person.key) openPerson(person.key, doorShape(door));
+    }, DOOR_OPENS_MS);
+  };
 
   return (
-    <div className="flex flex-col min-h-screen pb-20 md:pb-0 relative">
-      <TopBar />
-      
-      {/* Stats Bar */}
-      <div className="flex overflow-x-auto no-scrollbar px-4 py-3 gap-4 border-b border-border bg-surface text-sm whitespace-nowrap z-40 sticky top-16">
-        <div className="flex items-center gap-2">
-          <span className="text-text-muted">Total</span>
-          <span className="font-mono font-bold">{cards.length}</span>
-        </div>
-        <div className="w-px h-4 bg-border my-auto" />
-        <div className="flex items-center gap-2">
-          <span className="text-warning">Expiring</span>
-          <span className="font-mono font-bold text-warning">{expiringCount}</span>
-        </div>
-        <div className="w-px h-4 bg-border my-auto" />
-        <div className="flex items-center gap-2">
-          <span className="text-danger">Expired</span>
-          <span className="font-mono font-bold text-danger">{expiredCount}</span>
-        </div>
-      </div>
+    <button
+      className={openDoor === person.key ? 'door open' : 'door'}
+      style={{ '--c': person.color, '--on': person.on } as CSSProperties}
+      onClick={e => open(e.currentTarget)}
+      data-door={person.key}
+    >
+      <span className="way">
+        <span className="peek">{own.slice(0, 2).map(c => <CardVisual key={c.id} card={c} mini />)}</span>
+        <span className="leaf"><Figure height={68 * (0.35 + 0.65 * person.height)} /></span>
+      </span>
+      <b>{person.label}</b>
+      <small className={bill ? 'due' : expired ? 'warn' : undefined}>
+        {bill ? `Due ${dayName(bill.due)}` : expired ? 'Card expired' : plural(own.length, 'card')}
+      </small>
+    </button>
+  );
+}
 
-      {/* Alerts & Notifications Panel */}
-      {alerts.length > 0 && (
-        <div className="px-4 py-4 bg-surface-elevated/20 border-b border-border flex flex-col gap-3 animate-in fade-in duration-300">
-          <div className="flex items-center gap-2 text-[10px] font-bold text-text-muted uppercase tracking-wider font-sora">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-            <span>Alerts & Notifications ({alerts.length})</span>
+function NextBill() {
+  const cards = useCardStore(s => s.cards);
+  const openSheet = useUiStore(s => s.openSheet);
+  const { personFor } = usePeople();
+  const [bill] = unpaidBills(cards);
+  if (!bill) return <p className="dim mt-1.5 text-[17px]">No bills to pay.</p>;
+
+  const person = personFor(bill.card.holder);
+  return (
+    <button className="alert" onClick={() => openSheet('cardDetail', bill.card.id)}>
+      <Figure color={person?.color} />
+      <span>
+        <b className="num">{capitalise(`${bill.amount === null ? 'bill' : rupees(bill.amount)} due ${onDay(bill.due)}`)}</b>
+        {person?.whose} {bill.card.bank} {bill.card.variant}
+      </span>
+      <Icon name="right" small />
+    </button>
+  );
+}
+
+export default function HomeScreen() {
+  const { cards, isLoading, loadError } = useCardStore();
+  const isLoadingFamily = useFamilyStore(s => s.isLoading);
+  const familyName = usePrefsStore(s => s.familyName);
+  const { setTab, openAddCard } = useUiStore();
+  const { people } = usePeople();
+
+  // Only the first load leaves the screen empty. Later ones refresh in place.
+  const ready = !(isLoading && !cards.length) && !(isLoadingFamily && !people.length);
+  const pinned = cards.filter(c => c.isPinned);
+  const bills = unpaidBills(cards).slice(0, 3);
+
+  return (
+    <div className="scr">
+      <Header />
+      <h1 className="t1">{familyName || 'Our family'}</h1>
+      <LoadError />
+      {ready && (
+        <>
+          {cards.length > 0 && <NextBill />}
+          {!cards.length && !loadError && (
+            <div className="mt-2">
+              <p className="dim mb-4 text-[17px]">Add a card and it will be waiting behind its owner’s door.</p>
+              <button className="btn" onClick={() => openAddCard()}><Icon name="plus" small />Add your first card</button>
+            </div>
+          )}
+          <div className="doors">
+            {people.map(p => <Door key={p.key} person={p} />)}
+            <button className="door add" onClick={() => setTab('family')}>
+              <span className="way"><Icon name="plus" /></span>
+              <b className="dim">Add</b>
+            </button>
           </div>
-          <div className="flex flex-col gap-2">
-            {alerts.map(alert => (
-              <div 
-                key={alert.id} 
-                className={`flex items-center justify-between p-3.5 rounded-xl border text-xs font-semibold font-sora ${
-                  alert.severity === 'danger' ? 'bg-danger/10 border-danger/25 text-danger' :
-                  alert.severity === 'warning' ? 'bg-warning/10 border-warning/25 text-warning' :
-                  'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                  {alert.severity === 'danger' ? <ShieldAlert size={15} className="shrink-0 animate-bounce text-danger" /> :
-                   alert.severity === 'warning' ? <AlertTriangle size={15} className="shrink-0 text-warning" /> :
-                   <Calendar size={15} className="shrink-0 text-indigo-400" />}
-                  <span className="truncate">{alert.message}</span>
-                </div>
-                <button 
-                  onClick={() => openSheet('cardDetail', alert.card.id)}
-                  className={`px-3 py-1.5 rounded-xl border text-[10px] font-bold shrink-0 transition-all active:scale-95 ${
-                    alert.severity === 'danger' ? 'bg-danger/20 border-danger/30 hover:bg-danger/30 text-white' :
-                    alert.severity === 'warning' ? 'bg-warning/20 border-warning/30 hover:bg-warning/30 text-white' :
-                    'bg-indigo-500/20 border-indigo-500/30 hover:bg-indigo-500/30 text-white'
-                  }`}
-                >
-                  View Card
-                </button>
-              </div>
-            ))}
+          <div className="split2 wide mt-11">
+            {pinned.length > 0 && (
+              <section>
+                <h2 className="t2">Pinned</h2>
+                <div className="pins2">{pinned.map(c => <CardButton key={c.id} card={c} />)}</div>
+              </section>
+            )}
+            {bills.length > 0 && (
+              <section className="only-w">
+                <h2 className="t2">Next bills</h2>
+                <ul className="rows">{bills.map(b => <BillRow key={b.card.id} bill={b} />)}</ul>
+              </section>
+            )}
           </div>
-        </div>
+        </>
       )}
-
-      <FavoritesShelf />
-
-      <FilterChips />
-      
-      <div className="flex-1">
-        <CardList />
-      </div>
-
-      {/* FAB */}
-      <button 
-        onClick={() => openSheet('addCard')}
-        className="fixed bottom-20 md:bottom-8 right-4 md:right-8 w-14 h-14 bg-primary text-white rounded-full flex items-center justify-center shadow-lg shadow-primary/30 hover:scale-105 active:scale-95 transition-all z-20"
-      >
-        <Plus size={28} />
-      </button>
     </div>
   );
 }

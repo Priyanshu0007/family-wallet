@@ -1,7 +1,7 @@
 /// Tijori Service Worker — Offline-first caching strategy
 /// No external dependencies (replaces next-pwa + workbox)
 
-const CACHE_VERSION = 'tijori-v1';
+const CACHE_VERSION = 'tijori-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
@@ -145,15 +145,15 @@ async function networkFirst(request, cacheName) {
 <title>Tijori — Offline</title>
 <style>
   *{margin:0;padding:0;box-sizing:border-box}
-  body{background:#0a0a0d;color:#f1f1f3;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:2rem}
+  body{background:#421238;color:#fff;font-family:system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:2rem}
   h1{font-size:1.5rem;margin-bottom:.5rem}
-  p{color:#8888a0;font-size:.9rem}
+  p{color:#e2cfdc;font-size:.9rem}
 </style>
 </head>
 <body>
   <div>
-    <h1>📦 You're offline</h1>
-    <p>Tijori will reconnect when your internet is back.</p>
+    <h1>You’re offline</h1>
+    <p>Open Tijori once with internet and it will work without it after that.</p>
   </div>
 </body>
 </html>`,

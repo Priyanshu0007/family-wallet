@@ -1,32 +1,27 @@
 "use client";
-import { useUiStore } from '../../store/uiStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import { useUiStore } from '../../store/uiStore';
 
 export default function Toast() {
-  const toasts = useUiStore((s) => s.toasts);
-
+  const { toast, dismissToast } = useUiStore();
   return (
-    <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 flex flex-col gap-2 z-[100] w-max max-w-[90vw] pointer-events-none">
+    <div className="toasts" role="status">
       <AnimatePresence>
-        {toasts.map((toast) => (
+        {toast && (
           <motion.div
             key={toast.id}
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.2 } }}
-            className={`flex items-center gap-3 px-4 py-3 rounded-full shadow-lg border ${
-              toast.type === 'success' ? 'bg-success/10 border-success/20 text-success' :
-              toast.type === 'error' ? 'bg-danger/10 border-danger/20 text-danger' :
-              'bg-primary/10 border-primary/20 text-primary'
-            }`}
+            className="toast"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
           >
-            {toast.type === 'success' && <CheckCircle2 size={18} />}
-            {toast.type === 'error' && <AlertCircle size={18} />}
-            {toast.type === 'info' && <Info size={18} />}
-            <span className="text-sm font-medium">{toast.message}</span>
+            <span>{toast.message}</span>
+            {toast.action && (
+              <button onClick={() => { toast.action?.run(); dismissToast(); }}>{toast.action.label}</button>
+            )}
           </motion.div>
-        ))}
+        )}
       </AnimatePresence>
     </div>
   );

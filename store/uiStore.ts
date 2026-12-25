@@ -2,44 +2,79 @@ import { create } from 'zustand';
 
 type ToastType = 'success' | 'error' | 'info';
 
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface Toast {
-  id: string;
+  id: number;
   message: string;
   type: ToastType;
+  action?: ToastAction;
 }
+
+export type Tab = 'home' | 'cards' | 'ask' | 'money' | 'family';
 
 interface UiState {
-  toasts: Toast[];
-  activeSheet: 'none' | 'addCard' | 'editCard' | 'sort' | 'cardDetail';
+  tab: Tab;
+  /** The person whose page is open, and the shape it grew out of when a door was tapped. */
+  person: { key: string; from?: string } | null;
+  /** The door standing open behind that page. */
+  openDoor: string | null;
+  toast: Toast | null;
+  activeSheet: 'none' | 'addCard' | 'editCard' | 'cardDetail';
   activeCardId: string | null;
+  /** Whose card is being added, when that is already known. */
+  draftHolder: string | null;
 
-  addToast: (message: string, type?: ToastType) => void;
-  removeToast: (id: string) => void;
+  setTab: (tab: Tab) => void;
+  setOpenDoor: (key: string | null) => void;
+  openPerson: (key: string, from?: string) => void;
+  closePerson: () => void;
+  addToast: (message: string, type?: ToastType, action?: ToastAction) => void;
+  dismissToast: () => void;
   openSheet: (sheet: UiState['activeSheet'], cardId?: string | null) => void;
+  openAddCard: (holder?: string) => void;
   closeSheet: () => void;
+  /** Back to a closed-up home, so nothing is left open behind the lock. */
+  reset: () => void;
 }
 
-export const useUiStore = create<UiState>((set) => ({
-  toasts: [],
+const CLOSED = {
+  person: null,
+  openDoor: null,
   activeSheet: 'none',
   activeCardId: null,
+  draftHolder: null,
+} as const;
 
-  addToast: (message, type = 'info') => {
-    const id = Math.random().toString(36).substring(7);
-    set((state) => ({
-      toasts: [...state.toasts, { id, message, type }].slice(-2) // Max 2
-    }));
-    setTimeout(() => {
-      set((state) => ({
-        toasts: state.toasts.filter(t => t.id !== id)
-      }));
-    }, 2500);
+let toastTimer: ReturnType<typeof setTimeout>;
+let toastId = 0;
+
+export const useUiStore = create<UiState>((set) => ({
+  tab: 'home',
+  toast: null,
+  ...CLOSED,
+
+  setTab: (tab) => set({ tab, person: null, openDoor: null }),
+  setOpenDoor: (openDoor) => set({ openDoor }),
+  openPerson: (key, from) => set({ person: { key, from } }),
+  closePerson: () => set({ person: null, openDoor: null }),
+
+  addToast: (message, type = 'info', action) => {
+    clearTimeout(toastTimer);
+    set({ toast: { id: ++toastId, message, type, action } });
+    // Longer when there is something to press or a problem to read
+    toastTimer = setTimeout(() => set({ toast: null }), action || type === 'error' ? 6000 : 3000);
+  },
+  dismissToast: () => {
+    clearTimeout(toastTimer);
+    set({ toast: null });
   },
 
-  removeToast: (id) => set((state) => ({
-    toasts: state.toasts.filter(t => t.id !== id)
-  })),
-
-  openSheet: (sheet, cardId = null) => set({ activeSheet: sheet, activeCardId: cardId }),
-  closeSheet: () => set({ activeSheet: 'none', activeCardId: null })
+  openSheet: (activeSheet, activeCardId = null) => set({ activeSheet, activeCardId, draftHolder: null }),
+  openAddCard: (holder) => set({ activeSheet: 'addCard', activeCardId: null, draftHolder: holder ?? null }),
+  closeSheet: () => set({ activeSheet: 'none', activeCardId: null, draftHolder: null }),
+  reset: () => set({ tab: 'home', ...CLOSED }),
 }));

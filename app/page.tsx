@@ -1,38 +1,50 @@
 "use client";
 import { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { usePinStore } from '../store/pinStore';
 import { useCardStore } from '../store/cardStore';
 import { useFamilyStore } from '../store/familyStore';
+import { applyPrefs, usePrefsStore } from '../store/prefsStore';
+import { useUiStore } from '../store/uiStore';
 import PinLock from '../components/pin/PinLock';
 import PinSetup from '../components/pin/PinSetup';
-import BottomNav from '../components/layout/BottomNav';
-import Sidebar from '../components/layout/Sidebar';
+import Nav from '../components/layout/Nav';
 import HomeScreen from '../components/screens/HomeScreen';
-import StatsScreen from '../components/screens/StatsScreen';
-import SettingsScreen from '../components/screens/SettingsScreen';
-import AiScreen from '../components/screens/AiScreen';
+import PersonScreen from '../components/screens/PersonScreen';
+import CardsScreen from '../components/screens/CardsScreen';
+import AskScreen from '../components/screens/AskScreen';
+import MoneyScreen from '../components/screens/MoneyScreen';
+import FamilyScreen from '../components/screens/FamilyScreen';
 import Toast from '../components/ui/Toast';
-import SortModal from '../components/ui/SortModal';
 import CardDetail from '../components/cards/CardDetail';
 import CardForm from '../components/cards/CardForm';
 
 export default function App() {
   const { isLocked, isFirstLaunch, initialize, lock, timeoutDuration } = usePinStore();
-  const { loadCards } = useCardStore();
-  const { loadMembers } = useFamilyStore();
-  const [activeTab, setActiveTab] = useState('cards');
+  const loadCards = useCardStore(s => s.loadCards);
+  const loadMembers = useFamilyStore(s => s.loadMembers);
+  const loadPrefs = usePrefsStore(s => s.load);
+  const { tab, person, reset } = useUiStore();
   const [isInit, setIsInit] = useState(false);
 
   useEffect(() => {
+    loadPrefs();
     initialize().then(() => setIsInit(true));
-  }, [initialize]);
+  }, [initialize, loadPrefs]);
+
+  // Follow the phone when it switches between light and dark
+  useEffect(() => {
+    const dark = matchMedia('(prefers-color-scheme: dark)');
+    dark.addEventListener('change', applyPrefs);
+    return () => dark.removeEventListener('change', applyPrefs);
+  }, []);
 
   // Handle auto-lock on background
   useEffect(() => {
     if (timeoutDuration === -1) return; // Never lock
 
     let timeout: NodeJS.Timeout;
-    
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         timeout = setTimeout(() => {
@@ -42,7 +54,7 @@ export default function App() {
         clearTimeout(timeout);
       }
     };
-    
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -50,42 +62,44 @@ export default function App() {
     };
   }, [lock, timeoutDuration]);
 
-  // Load cards and members when unlocked
+  // Load cards and members when unlocked, and close everything when locked
   useEffect(() => {
-    if (!isLocked && isInit) {
+    if (!isInit) return;
+    if (isLocked) {
+      reset();
+    } else {
       loadCards();
       loadMembers();
     }
-  }, [isLocked, isInit, loadCards, loadMembers]);
+  }, [isLocked, isInit, loadCards, loadMembers, reset]);
 
-  if (!isInit) return <div className="min-h-screen bg-background" />;
-
-  if (isFirstLaunch) {
-    return <PinSetup />;
-  }
-
-  if (isLocked) {
-    return <PinLock />;
-  }
+  if (!isInit) return null;
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden text-text-primary">
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
-      
-      <main className="flex-1 md:ml-64 h-full overflow-y-auto relative no-scrollbar">
-        {activeTab === 'cards' && <HomeScreen />}
-        {activeTab === 'stats' && <StatsScreen />}
-        {activeTab === 'ai' && <AiScreen onBack={() => setActiveTab('cards')} />}
-        {activeTab === 'settings' && <SettingsScreen />}
-      </main>
+    <MotionConfig reducedMotion="user">
+      {!isLocked && !isFirstLaunch && (
+        <>
+          <div className="shell" id="shell">
+            <Nav />
+            <main className="main" id="main">
+              {tab === 'home' && <HomeScreen />}
+              {tab === 'cards' && <CardsScreen />}
+              {tab === 'ask' && <AskScreen />}
+              {tab === 'money' && <MoneyScreen />}
+              {tab === 'family' && <FamilyScreen />}
+              {person && <PersonScreen key={person.key} personKey={person.key} from={person.from} />}
+            </main>
+          </div>
+          <CardDetail />
+          <CardForm />
+        </>
+      )}
 
-      <BottomNav activeTab={activeTab} setActiveTab={setActiveTab} />
-
-      {/* Global Overlays */}
-      <CardDetail />
-      <CardForm />
-      <SortModal />
+      {/* The front doors swing open over the app as the lock leaves */}
+      <AnimatePresence initial={false}>
+        {isFirstLaunch ? <PinSetup key="setup" /> : isLocked ? <PinLock key="lock" /> : null}
+      </AnimatePresence>
       <Toast />
-    </div>
+    </MotionConfig>
   );
 }
